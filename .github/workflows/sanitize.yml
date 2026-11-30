@@ -1,0 +1,13 @@
+name: sanitize
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for data that should not be public
+        run: bash scripts/check-sanitized.sh

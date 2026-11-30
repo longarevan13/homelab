@@ -1,0 +1,26 @@
+# Template for a new stack at /opt/stacks/<tier>-<app>/compose.yaml
+# Copy this folder, rename it, fill in .env from .env.example. Never commit .env.
+name: home-example
+
+x-labels: &labels
+  lll.tier: "home"   # core | lll | home
+  lll.env: "prod"    # prod | dev
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  app:
+    image: ghcr.io/example/app:1.2.3   # pin a version, avoid :latest
+    container_name: example-app
+    env_file: .env
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8080:8080"          # bind to localhost; the reverse proxy publishes it
+    restart: unless-stopped
+    logging: *logging
+    labels: *labels
