@@ -30,7 +30,7 @@ check "GitHub token"        '\b(ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{20,
 check "Cloud or API key"    '\b(AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]+|sk-[A-Za-z0-9]{20,})'
 check "Proxmox API token"   'PVEAPIToken'
 check "JWT"                 'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.'
-check "Em or en dash"       $'—|–'
+check "Em or en dash"       "$(printf '\342\200\224|\342\200\223')"
 
 # Domains: anything that looks like a hostname with a public TLD, minus an allowlist.
 allow='(github\.com|ghcr\.io|example\.(com|org|net)|mermaid)'
