@@ -18,9 +18,10 @@ This repo is the public overview. The working repos (stack files, infrastructure
 | Storage | TrueNAS SCALE VM with six passed-through SSDs (raidz1 plus mirror), ZFS snapshots |
 | Backups | Proxmox Backup Server, client-side encryption, per-tier namespaces, weekly off-site copy to object storage, tested restores from the cloud |
 | Identity | Self-hosted Vaultwarden password vault behind Cloudflare, an origin lock and a host firewall |
-| Workloads | About 55 Docker containers and 12 VMs/LXCs across three tiers |
+| Workloads | About 55 Docker containers and 14 VMs/LXCs across three tiers, with a dedicated business Docker host |
 | Edge | Nginx Proxy Manager, Cloudflare (DNS, Tunnels, Access, R2), Tailscale |
 | DNS | Pi-hole with Unbound, split-horizon internal zone |
+| Network | OpenWrt router VM routing one VLAN per tier over a single 802.1Q trunk, zone firewall isolating business, home and IoT |
 | Monitoring | Prometheus, Alertmanager, Grafana, Uptime Kuma, push alerts to phone and email |
 | Cloud | One droplet for a public web app (Cloudflare-only ingress), Backblaze B2 for off-site backups |
 | Operations | Every change explained, backed up, verified and logged; AI-assisted through a self-built MCP server with guardrails |
@@ -58,7 +59,7 @@ flowchart LR
 
 Everything (every VM, container, backup and DNS name) belongs to one tier, and the tier number drives the rest so it is easy to remember.
 
-| # | Tier | Rule of thumb | VLAN (planned) | VMID range |
+| # | Tier | Rule of thumb | VLAN | VMID range |
 |---|---|---|---|---|
 | 1 | core | Both the business and the house break if it dies | 10 | 1xx |
 | 2 | lll | A customer or the business site breaks | 20 | 2xx |
@@ -66,6 +67,15 @@ Everything (every VM, container, backup and DNS name) belongs to one tier, and t
 | 4 | iot | Untrusted devices, nothing of mine runs here | 40 | n/a |
 
 Hostnames are `<tier>-<role>-<nn>` (`core-dns-01`, `home-ha-01`). Compose stacks live at `/opt/stacks/<tier>-<app>/` with `tier` and `env` labels. Backups use the tier as their namespace. Repos are split by product and tier. The rule for ambiguous cases is one question: *who breaks if this dies?*
+
+### One VLAN per tier, on one cable
+
+The tier number is also the VLAN (core 10, business 20, home 30, IoT 40). A small OpenWrt VM is the router for all four: a "router on a stick" that shares the trunk port of the hypervisor that already runs DNS, the reverse proxy and the VPN, so no new cabling or hardware was needed. The ISP router stays the internet edge.
+
+- **Bridge change with a dead man's switch:** the hypervisor's bridge was made VLAN-aware with a timer armed to restore the old network config after three minutes unless I cancelled it after checking DNS, proxy and VPN.
+- **Zone firewall:** every tier can reach the internet; core can manage the others; business and home cannot see each other; IoT gets internet and DNS only.
+- **Proved, not assumed:** a throwaway container on each VLAN got an address, reached the internet and resolved names, and on the IoT VLAN was refused by the rest of the network.
+- **Dedicated business host:** the shared Docker host was right-sized from measured use, which freed the memory for a separate, hardened business host (key-only SSH, host firewall plus a guard for Docker-published ports, automatic security updates, monitoring from day one).
 
 ### Backups with proof, not just backups
 
@@ -129,6 +139,7 @@ I run the lab with Claude as an operator through **proxmox-mcp**, a Node.js [Mod
 |---|---|---|
 | Per-tier PBS jobs, retention by data class, restore tests | Backup job design and restore testing | NIST 800-171 3.8.9 |
 | Client-side encrypted off-site copy, key escrow on paper | Protecting backup CUI at storage locations | 3.8.9, 3.13.11, 3.13.16 |
+| VLAN per tier with zone firewall, change with auto-rollback | Network segmentation of servers, users and IoT | 3.13.1, 3.13.5, 3.4.3 |
 | Admin interfaces LAN/VPN only, CDN-only origins | Restricting management interfaces to admin networks | 3.13.1, 3.4.7 |
 | Self-hosted vault with MFA and rate limits | Credential management, MFA, lockout | 3.5.3, 3.1.8 |
 | Least-privilege VPN policy with tests | VPN and firewall policy changes with a test plan | 3.1.5 |
@@ -141,7 +152,7 @@ I run the lab with Claude as an operator through **proxmox-mcp**, a Node.js [Mod
 - ~~Off-site copy of current VM images from the backup server.~~ Done (encrypted weekly sync to object storage, December 2026).
 - ~~Replace the commercial password manager.~~ Done (self-hosted vault, December 2026).
 - Retire the old file-based cloud copy after two good weekly cloud runs.
-- Separate the business tier onto its own Docker host, then VLANs per tier.
+- ~~Give the business tier its own Docker host and a VLAN per tier.~~ Host built and VLAN router live (December 2026). Next: move the business apps onto it and the hosts onto their VLANs.
 - Login hardening across every admin interface (key-only SSH, 2FA, fail2ban).
 - Self-hosted CI runner for automatic dev deploys of the web app.
 - A home Wazuh deployment mirroring the one I run at work.
