@@ -19,11 +19,11 @@ This repo is the public overview. The working repos (stack files, infrastructure
 | Backups | Proxmox Backup Server, client-side encryption, per-tier namespaces, weekly off-site copy to object storage, tested restores from the cloud |
 | Identity | Self-hosted Vaultwarden password vault behind Cloudflare, an origin lock and a host firewall |
 | Workloads | About 55 Docker containers and 14 VMs/LXCs across three tiers, with a dedicated business Docker host |
-| Edge | Nginx Proxy Manager, Cloudflare (DNS, Tunnels, Access, R2), Tailscale |
+| Edge | Nginx Proxy Manager, Cloudflare (DNS, Tunnels, Access), Tailscale |
 | DNS | Pi-hole with Unbound, split-horizon internal zone |
 | Network | OpenWrt router VM routing one VLAN per tier over a single 802.1Q trunk, zone firewall isolating business, home and IoT |
 | Monitoring | Prometheus, Alertmanager, Grafana, Uptime Kuma, push alerts to phone and email |
-| Cloud | One droplet for a public web app (Cloudflare-only ingress), Backblaze B2 for off-site backups |
+| Cloud | Backblaze B2 for encrypted off-site backups (the one cloud server was brought home and retired in December 2026) |
 | Operations | Every change explained, backed up, verified and logged; AI-assisted through a self-built MCP server with guardrails |
 
 ## Architecture
@@ -74,6 +74,7 @@ The tier number is also the VLAN (core 10, business 20, home 30, IoT 40). A smal
 
 - **Bridge change with a dead man's switch:** the hypervisor's bridge was made VLAN-aware with a timer armed to restore the old network config after three minutes unless I cancelled it after checking DNS, proxy and VPN.
 - **Zone firewall:** every tier can reach the internet; core can manage the others; business and home cannot see each other; IoT gets internet and DNS only.
+- **Moved host by host:** business hosts onto VLAN 20, then the game server and the local AI VM onto VLAN 30, each with a backup first, a static lease, least-privilege rules per real client (SSH from admin hosts only, metrics from the monitoring server only), and every consumer of the old address found and repointed before calling it done.
 - **Proved, not assumed:** a throwaway container on each VLAN got an address, reached the internet and resolved names, and on the IoT VLAN was refused by the rest of the network.
 - **Dedicated business host:** the shared Docker host was right-sized from measured use, which freed the memory for a separate, hardened business host (key-only SSH, host firewall plus a guard for Docker-published ports, automatic security updates, monitoring from day one).
 
@@ -86,6 +87,8 @@ Full write-up with diagrams: **[docs/backups-and-disaster-recovery.md](docs/back
 - **Off-site, current:** PBS copies only encrypted, already-verified snapshots to S3-compatible object storage every week, with its own retention, a monthly verify and failure alerts. Cost: under a dollar a month.
 - **Immutability layers:** backup clients can add but not delete; daily ZFS snapshots sit under the backup datastore; the bucket keeps deleted versions for 30 days.
 - **Alerting on absence:** every job writes a success timestamp; Prometheus alerts when one is stale *or zero*.
+- **Failures reach a phone:** an audit found that backup-job and cloud-sync failures only went to local mail, which never left the house. Both now route through Alertmanager to push and email, tested by forcing a failure, plus alerts for off-site age and for any guest with no backup at all.
+- **Quarterly restore test:** the password vault restored from the cloud copy and the home automation VM from local backups, each to a scratch ID, data integrity checked, then removed.
 - **Restore tests, including from the cloud:** a container restored from the bucket to a throwaway ID, and the business database restored from the bucket byte for byte against its source checksum.
 - **Full-destruction runbook:** a written, decision-tree plan for rebuilding from nothing but a phone, a sheet of paper and the bucket.
 
@@ -93,7 +96,7 @@ Full write-up with diagrams: **[docs/backups-and-disaster-recovery.md](docs/back
 
 - Only ports 80 and 443 are forwarded, to the reverse proxy. Admin interfaces (hypervisor, NAS, proxy, Docker UI, monitoring, backup server) answer only the LAN and the VPN, enforced by an access list and split-horizon DNS so they also work from inside.
 - Business sites and the password vault accept traffic only from Cloudflare's ranges and the LAN, so the origin cannot be reached around the CDN.
-- The VPN uses a least-privilege policy with built-in tests that must pass before it saves. The cloud server is tagged so it cannot open any connection into the home network, while monitoring from home still reaches it.
+- The VPN uses a least-privilege policy with built-in tests that must pass before it saves. When the cloud server was retired, its tag, policy tests, NAT rule, static route, deploy scripts and keys were all found and removed so nothing points at an address someone else may own next.
 - Services that never needed the network were closed (an unauthenticated Docker remote API, an MQTT broker now reachable only by its one real client, unused listeners on the backup server).
 - Secrets never go in git. Repos are secret-scanned, and one dead token found in history was proven inactive and scrubbed from every commit.
 
@@ -131,6 +134,10 @@ I run the lab with Claude as an operator through **proxmox-mcp**, a Node.js [Mod
 | Backups landed on the host they protect for 7 weeks | NFS mount timed out at boot; the backup folder silently became a local directory | Mount hardened, Docker ordered after remote filesystems, "metrics missing" alert added |
 | Off-site images froze when the backup system changed | Old image jobs retired before the new system had its own off-site path | Encrypted PBS-to-object-storage sync, restores from the bucket tested before retiring the old path |
 | Every admin panel answered from the internet | Reverse proxy matched on Host header, no access list | LAN-and-VPN access list on every admin host, split-horizon DNS, verified from outside |
+| Backup and cloud-sync failures went unnoticed | Job notifications went to local root mail; the ISP blocks outbound mail, so they never left the house | Routed to Alertmanager (push and email), tested with a forced failure, off-site age alert added |
+| Business dev site and its tunnel quietly down for a week | DHCP started handing out a DNS server that the dev VM's own firewall blocked | Found during its VLAN move; firewall rewritten for the new network, DNS and tunnel verified |
+| Cloud drive cleanup nearly deleted unique files | Zero-byte files matched each other by hash and size | Content-hash comparison with zero-byte files excluded, sign-off per delete list, 6,925 proven duplicates removed; the gap it exposed (business files had no other off-site copy) closed first with snapshots and an encrypted, restore-tested cloud copy |
+| Emulated game froze at the same point every time | A 30-second in-game watchdog fired while it streamed data over SMB from the NAS | Moved the title to local SSD with a hash check, then regression-tested the whole library |
 | Docker host disk at 97% during a build night | Image tags from frequent dashboard builds, unbounded logs | Cleanup with a keep-list, log caps, journal cap, weekly prune timer with its own metric |
 
 ## Mapping to the day job
@@ -151,8 +158,8 @@ I run the lab with Claude as an operator through **proxmox-mcp**, a Node.js [Mod
 
 - ~~Off-site copy of current VM images from the backup server.~~ Done (encrypted weekly sync to object storage, December 2026).
 - ~~Replace the commercial password manager.~~ Done (self-hosted vault, December 2026).
-- Retire the old file-based cloud copy after two good weekly cloud runs.
-- ~~Give the business tier its own Docker host and a VLAN per tier.~~ Host built and VLAN router live (December 2026). Next: move the business apps onto it and the hosts onto their VLANs.
+- ~~Retire the old file-based cloud copy.~~ Sync retired; 6,925 duplicate files removed after a content-hash check (December 2026). Last step: the desktop folder backup.
+- ~~Give the business tier its own Docker host and a VLAN per tier.~~ Host built, VLAN router live, business and two home hosts on their VLANs (December 2026). Next: move the business apps onto the new host, then IoT and client ports.
 - Login hardening across every admin interface (key-only SSH, 2FA, fail2ban).
 - Self-hosted CI runner for automatic dev deploys of the web app.
 - A home Wazuh deployment mirroring the one I run at work.
