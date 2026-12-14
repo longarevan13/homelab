@@ -153,14 +153,16 @@ I run the lab with Claude as an operator through **proxmox-mcp**, a Node.js [Mod
 | Dated changelog with backups and rollback | Change control for production servers | 3.4.3 |
 | Disaster recovery runbook with drills | Contingency planning and testing | 3.8.9 (and CP family in 800-53) |
 | Live inventory reconciled against docs | Asset inventory and SSP evidence | 3.4.1 |
+| Security report from live checks, ranked with fix steps | Periodic security assessment and plan of action (POA&M) | 3.12.1, 3.12.2 |
 
 ## Roadmap
 
 - ~~Off-site copy of current VM images from the backup server.~~ Done (encrypted weekly sync to object storage, December 2026).
 - ~~Replace the commercial password manager.~~ Done (self-hosted vault, December 2026).
 - ~~Retire the old file-based cloud copy.~~ Sync retired; 6,925 duplicate files removed after a content-hash check (December 2026). Last step: the desktop folder backup.
-- ~~Give the business tier its own Docker host and a VLAN per tier.~~ Host built, VLAN router live, business and two home hosts on their VLANs (December 2026). Next: move the business apps onto the new host, then IoT and client ports.
-- Login hardening across every admin interface (key-only SSH, 2FA, fail2ban).
+- ~~Give the business tier its own Docker host and a VLAN per tier.~~ Host built, VLAN router live, business and three home hosts (game server, local AI, remote desktop) on their VLANs (December 2026). Next: move the business apps onto the new host, then IoT and client ports.
+- ~~Documentation as real documents.~~ Done (December 2026): a versioned, US Letter documentation set built from code in the private infra repo, with a cover, document control, contents, diagrams and a page-numbered layout: an infrastructure and network guide, an operations runbook handbook (24 runbooks) and a security report scored against live checks.
+- Login hardening across every admin interface (key-only SSH, 2FA, fail2ban). The December security report ranks this first, with step-by-step fixes for each host.
 - Self-hosted CI runner for automatic dev deploys of the web app.
 - A home Wazuh deployment mirroring the one I run at work.
 
