@@ -1,4 +1,4 @@
-# homelab
+# Proxmox Homelab Portfolio
 
 A three-node Proxmox homelab that runs a small business's production websites alongside a household's services, built and operated like a small company's infrastructure: tiered, documented, backed up with proof, monitored, and changed through a written process.
 
