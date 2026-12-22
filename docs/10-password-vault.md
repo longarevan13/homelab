@@ -1,4 +1,4 @@
-# Self-hosted password vault
+# 10 Security: self-hosted password vault
 
 In December 2026 the household moved off a commercial password manager and the browser's built-in one onto **Vaultwarden**, a lightweight server compatible with the official Bitwarden apps. Addresses and hostnames are left out of this public version.
 
@@ -46,7 +46,7 @@ flowchart LR
   export[Monthly encrypted export<br/>by the owner] --> usb[("Offline media")]
 ```
 
-The vault is step 1 of the [disaster recovery restore order](backups-and-disaster-recovery.md#restore-order), because every other credential lives in it. The backup encryption key is stored in the vault **and** on paper, so restoring the vault never depends on the vault.
+The vault is step 1 of the [disaster recovery restore order](09-backups-and-disaster-recovery.md#restore-order), because every other credential lives in it. The backup encryption key is stored in the vault **and** on paper, so restoring the vault never depends on the vault.
 
 ## Migration
 

@@ -1,4 +1,4 @@
-# Backups and disaster recovery
+# 09 Backups and disaster recovery
 
 How the lab backs up everything, proves the backups work, keeps a current encrypted copy off-site, and how it would be rebuilt after a total loss (fire, theft, ransomware). Specifics that would help an attacker (addresses, bucket and account names, key fingerprints) are left out of this public version.
 
